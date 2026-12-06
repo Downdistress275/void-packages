@@ -43,7 +43,12 @@ if [ ${#todo[@]} -eq 0 ]; then echo "Nothing to build."; exit 0; fi
 echo "Building: ${todo[*]}"
 
 chown -R builder:builder /home/builder
-su builder -c "cd $VP && ./xbps-src binary-bootstrap && printf '%s\n' ${todo[*]} | xargs -n1 ./xbps-src pkg"
+# xbps-src writes packages to hostdir/binpkgs/<branch> for any branch other than
+# master (see xbps-src: XBPS_ALT_REPOSITORY). This repo's working branch is "custom",
+# which would hide the built packages in hostdir/binpkgs/custom/ where the publish
+# step below never looks. Build the throwaway copy as "master" so output lands in the
+# flat hostdir/binpkgs/ that $BIN points at.
+su builder -c "cd $VP && git checkout -B master -q && ./xbps-src binary-bootstrap && printf '%s\n' ${todo[*]} | xargs -n1 ./xbps-src pkg"
 
 cd "$BIN"
 KEYFILE=$(mktemp); chmod 600 "$KEYFILE"
