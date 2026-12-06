@@ -1,0 +1,37 @@
+name: custom-build
+on:
+  workflow_dispatch:
+  push:
+    branches: [custom]
+    paths: ["srcpkgs/vscodium/**", "srcpkgs/eid-mw/**", ".github/workflows/custom-build.yml", ".github/scripts/**"]
+permissions:
+  contents: write
+concurrency:
+  group: custom-build
+  cancel-in-progress: false
+jobs:
+  build:
+    runs-on: ubuntu-24.04-arm
+    timeout-minutes: 360
+    container:
+      image: ghcr.io/void-linux/void-glibc-full:latest
+      options: --privileged
+    steps:
+      - name: Base tools
+        run: |
+          xbps-install -Syu xbps || true
+          xbps-install -Syu
+          xbps-install -Sy bash git curl openssl sudo github-cli coreutils findutils
+      - name: Enable user namespaces
+        run: |
+          echo "before: $(cat /proc/sys/kernel/apparmor_restrict_unprivileged_userns 2>&1)"
+          echo 0 > /proc/sys/kernel/apparmor_restrict_unprivileged_userns || echo "sysctl write failed"
+          echo "after:  $(cat /proc/sys/kernel/apparmor_restrict_unprivileged_userns 2>&1)"
+          id builder >/dev/null 2>&1 || useradd -m builder
+          su builder -c 'unshare --user --map-root-user id'
+      - uses: actions/checkout@v4
+      - name: Build, sign, publish
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          XBPS_PRIVKEY: ${{ secrets.XBPS_PRIVKEY }}
+        run: bash .github/scripts/build.sh

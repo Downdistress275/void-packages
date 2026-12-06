@@ -1,0 +1,43 @@
+# Template file for vscodium aarch64
+pkgname=vscodium
+version=1.143.17232
+revision=1
+archs="aarch64"
+create_wrksrc=yes
+depends="gtk+3 nss alsa-lib libsecret libxkbfile xdg-utils libXScrnSaver"
+short_desc="Community build of VS Code without Microsoft telemetry"
+maintainer="Downdistress275 <fixing-striped0l@icloud.com>"
+license="MIT"
+homepage="https://vscodium.com"
+distfiles="https://github.com/VSCodium/vscodium/releases/download/${version}/VSCodium-linux-arm64-${version}.tar.gz"
+checksum=9f270ae242561812acd02be9cf5c13c848da359b356327adfe44b815a9532309
+nostrip=yes
+
+do_install() {
+	vmkdir opt/${pkgname}
+	vcopy "*" opt/${pkgname}
+
+	chmod 4755 ${DESTDIR}/opt/${pkgname}/chrome-sandbox
+
+	vbin ${FILESDIR}/vscodium.sh codium
+	ln -sf /usr/bin/codium ${DESTDIR}/usr/bin/vscodium
+
+	vinstall ${FILESDIR}/vscodium.desktop 644 usr/share/applications
+	vinstall ${FILESDIR}/vscodium-url-handler.desktop 644 usr/share/applications
+	vinstall resources/app/resources/linux/code.png 644 usr/share/pixmaps vscodium.png
+	
+	vlicense resources/app/LICENSE.txt LICENSE
+
+}
+
+post_install() {
+	local f m
+	while IFS= read -r -d '' f; do
+		m=$(readelf -h "$f" 2>/dev/null | sed -n 's/^ *Machine: *//p') || true
+		if [ -n "$m" ] && [ "${m#AArch64}" = "$m" ]; then
+			echo "removing foreign-arch ELF ($m): ${f#${DESTDIR}}"
+			rm -f "$f"
+		fi
+	done < <(find ${DESTDIR}/opt/vscodium -type f -print0)
+	return 0
+}
